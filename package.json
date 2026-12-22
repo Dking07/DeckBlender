@@ -1,0 +1,32 @@
+{
+  "name": "deckblender",
+  "version": "1.0.0",
+  "description": "Execute Blender keymap operators directly from Deckboard",
+  "main": "index.js",
+  "scripts": {
+    "lint": "eslint index.js src test",
+    "test": "node --test test/validator.test.js test/blenderClient.test.js test/extension.test.js",
+    "test:addon": "python -m py_compile addon/deckblender_bridge.py && python -m unittest test/test_bridge_core.py",
+    "build": "deckboard-kit --build",
+    "install:ext": "deckboard-kit --install"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dking07/DeckBlender.git"
+  },
+  "keywords": [
+    "deckboard",
+    "deckboard-extension",
+    "blender",
+    "keymap",
+    "macro"
+  ],
+  "author": "Dking",
+  "license": "MIT",
+  "dependencies": {
+    "deckboard-kit": "^1.0.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0"
+  }
+}
