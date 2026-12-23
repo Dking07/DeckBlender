@@ -25,6 +25,7 @@ const OPERATOR_REGEX = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 const PROPERTY_KEY_REGEX = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 
 const SPACE_TYPES = [
+  { label: 'Any / Current Context (EMPTY)', value: 'EMPTY' },
   { label: '3D Viewport (VIEW_3D)', value: 'VIEW_3D' },
   { label: 'Image Editor (IMAGE_EDITOR)', value: 'IMAGE_EDITOR' },
   { label: 'Node Editor (NODE_EDITOR)', value: 'NODE_EDITOR' },
@@ -34,10 +35,15 @@ const SPACE_TYPES = [
   { label: 'Graph Editor (GRAPH_EDITOR)', value: 'GRAPH_EDITOR' },
   { label: 'NLA Editor (NLA_EDITOR)', value: 'NLA_EDITOR' },
   { label: 'Text Editor (TEXT_EDITOR)', value: 'TEXT_EDITOR' },
+  { label: 'Python Console (CONSOLE)', value: 'CONSOLE' },
+  { label: 'Info (INFO)', value: 'INFO' },
+  { label: 'Top Bar (TOPBAR)', value: 'TOPBAR' },
+  { label: 'Status Bar (STATUSBAR)', value: 'STATUSBAR' },
   { label: 'Outliner (OUTLINER)', value: 'OUTLINER' },
   { label: 'Properties (PROPERTIES)', value: 'PROPERTIES' },
-  { label: 'Top Bar (TOPBAR)', value: 'TOPBAR' },
-  { label: 'Any / Current Context (EMPTY)', value: 'EMPTY' }
+  { label: 'File Browser (FILE_BROWSER)', value: 'FILE_BROWSER' },
+  { label: 'Spreadsheet (SPREADSHEET)', value: 'SPREADSHEET' },
+  { label: 'Preferences (PREFERENCES)', value: 'PREFERENCES' }
 ];
 
 const ALLOWED_SPACE_TYPES = new Set(SPACE_TYPES.map((item) => item.value));

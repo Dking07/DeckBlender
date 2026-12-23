@@ -90,11 +90,25 @@ class BridgeValidationTests(unittest.TestCase):
         self.assertEqual(valid["spaceType"], "VIEW_3D")
         self.assertEqual(valid["properties"]["size"], 2)
 
+        for space_type in (
+            "CONSOLE",
+            "INFO",
+            "STATUSBAR",
+            "FILE_BROWSER",
+            "SPREADSHEET",
+            "PREFERENCES",
+        ):
+            parsed = bridge.validate_execute_payload(
+                {"operator": "mesh.primitive_cube_add", "spaceType": space_type.lower()}
+            )
+            self.assertEqual(parsed["spaceType"], space_type)
+
         bad_payloads = [
             "not-a-dict",
             {"operator": "os.system('id')"},
             {"operator": "mesh.__import__"},
             {"operator": "mesh.cube", "spaceType": "INVALID"},
+            {"operator": "mesh.cube", "spaceType": "WINDOW"},
             {"operator": "mesh.cube", "properties": {"_private": 1}},
             {"operator": "mesh.cube", "properties": {"constructor": "x"}},
             {"operator": "mesh.cube", "properties": {"nested": {"a": 1}}},
@@ -105,10 +119,36 @@ class BridgeValidationTests(unittest.TestCase):
             with self.assertRaises(bridge.BridgeValidationError):
                 bridge.validate_execute_payload(bad)
 
+    def test_find_context_override_empty_supplies_window_and_screen(self):
+        fake_screen = object()
+        fake_window = type("FakeWindow", (), {"screen": fake_screen})()
+        fake_wm = type("FakeWM", (), {"windows": [fake_window]})()
+        fake_ctx = type("FakeCtx", (), {"window_manager": fake_wm, "window": None})()
+        fake_bpy = type("FakeBpy", (), {"context": fake_ctx})()
+        orig_bpy = bridge.bpy
+        bridge.bpy = fake_bpy
+        try:
+            override = bridge._find_context_override("EMPTY")
+        finally:
+            bridge.bpy = orig_bpy
+        self.assertEqual(override, {"window": fake_window, "screen": fake_screen})
+
     def test_execute_operator_on_main_thread(self):
         cube_op = _FakeOp(registered=True, poll_ok=True)
         blocked_op = _FakeOp(registered=True, poll_ok=False)
-        ops = _FakeOpsRoot({"mesh": {"primitive_cube_add": cube_op, "blocked": blocked_op}})
+        passthrough_op = _FakeOp(registered=True, poll_ok=True, return_value={"PASS_THROUGH"})
+        combo_op = _FakeOp(registered=True, poll_ok=True, return_value={"FINISHED", "PASS_THROUGH"})
+        cancelled_op = _FakeOp(registered=True, poll_ok=True, return_value={"CANCELLED"})
+        ops = _FakeOpsRoot(
+            {
+                "mesh": {"primitive_cube_add": cube_op, "blocked": blocked_op},
+                "wm": {
+                    "passthrough": passthrough_op,
+                    "combo": combo_op,
+                    "cancelled": cancelled_op,
+                },
+            }
+        )
 
         status, body = bridge.execute_operator_on_main_thread(
             {"operator": "mesh.primitive_cube_add", "spaceType": "VIEW_3D", "properties": {"size": 3}},
@@ -142,6 +182,34 @@ class BridgeValidationTests(unittest.TestCase):
             context_finder=lambda _space: None,
         )
         self.assertEqual(status_409_area, 409)
+
+        status_409_pt, body_pt = bridge.execute_operator_on_main_thread(
+            {"operator": "wm.passthrough", "spaceType": "EMPTY", "properties": {}},
+            ops_root=ops,
+            context_finder=lambda _space: {"window": object(), "screen": object()},
+            temp_override_factory=lambda **_kw: contextlib.nullcontext(),
+        )
+        self.assertEqual(status_409_pt, 409)
+        self.assertFalse(body_pt["ok"])
+        self.assertIn("PASS_THROUGH", body_pt["error"])
+
+        status_200_combo, body_combo = bridge.execute_operator_on_main_thread(
+            {"operator": "wm.combo", "spaceType": "EMPTY", "properties": {}},
+            ops_root=ops,
+            context_finder=lambda _space: {"window": object(), "screen": object()},
+            temp_override_factory=lambda **_kw: contextlib.nullcontext(),
+        )
+        self.assertEqual(status_200_combo, 200)
+        self.assertTrue(body_combo["ok"])
+
+        status_200_cancelled, body_cancelled = bridge.execute_operator_on_main_thread(
+            {"operator": "wm.cancelled", "spaceType": "VIEW_3D", "properties": {}},
+            ops_root=ops,
+            context_finder=lambda _space: {"area": object()},
+            temp_override_factory=lambda **_kw: contextlib.nullcontext(),
+        )
+        self.assertEqual(status_200_cancelled, 200)
+        self.assertTrue(body_cancelled["ok"])
 
 
 class BridgeHttpServerTests(unittest.TestCase):

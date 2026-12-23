@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { SPACE_TYPES } = require('../src/constants');
 const {
   ValidationError,
   normalizeConfig,
@@ -55,6 +56,34 @@ test('validateSpaceType defaults to VIEW_3D and enforces allow-list', () => {
   assert.equal(validateSpaceType(''), 'VIEW_3D');
   assert.equal(validateSpaceType(undefined), 'VIEW_3D');
   assert.equal(validateSpaceType('node_editor'), 'NODE_EDITOR');
+  assert.deepEqual(
+    SPACE_TYPES.map((item) => item.value),
+    [
+      'EMPTY',
+      'VIEW_3D',
+      'IMAGE_EDITOR',
+      'NODE_EDITOR',
+      'SEQUENCE_EDITOR',
+      'CLIP_EDITOR',
+      'DOPESHEET_EDITOR',
+      'GRAPH_EDITOR',
+      'NLA_EDITOR',
+      'TEXT_EDITOR',
+      'CONSOLE',
+      'INFO',
+      'TOPBAR',
+      'STATUSBAR',
+      'OUTLINER',
+      'PROPERTIES',
+      'FILE_BROWSER',
+      'SPREADSHEET',
+      'PREFERENCES'
+    ]
+  );
+  for (const { value } of SPACE_TYPES) {
+    assert.equal(validateSpaceType(value.toLowerCase()), value);
+  }
+  assert.throws(() => validateSpaceType('WINDOW'), ValidationError);
   assert.throws(() => validateSpaceType('UNKNOWN_AREA'), ValidationError);
 });
 

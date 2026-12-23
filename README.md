@@ -59,6 +59,21 @@ A few quick examples to try:
 
 > Some interactive tools that wait for mouse movement right away (such as unparameterized `transform.*` actions) may fail their context check or expect cursor input in the viewport.
 
+### Shortcuts created with RMB → Assign Shortcut
+
+When you right-click a UI toggle or property in Blender and pick **Assign Shortcut**, Blender stores it under **Edit → Preferences → Keymap → Window** using `wm.context_toggle` (or `wm.context_set_*`). When you press the shortcut in Blender, Blender uses the editor under your mouse cursor to populate `space_data`.
+
+When configuring that same shortcut in Deckboard, watch out for two things:
+
+1. **Use the owning editor as Space Type, not `EMPTY`:** If the attribute path starts with `space_data.` (for example, the **3D Cursor** overlay toggle), pick the editor that owns it (`VIEW_3D` for 3D Viewport overlays, `IMAGE_EDITOR` for UV/Image Editor, `NODE_EDITOR` for Node Editor, etc.). With `EMPTY`, `space_data` is `None` and the bridge returns `HTTP 409` (`PASS_THROUGH`).
+2. **Use `data_path` as the JSON key:** Blender labels the field **Context Attributes:** in the Keymap UI, but the actual RNA property name is `data_path`.
+
+Example — toggle **3D Cursor** overlay in the 3D Viewport:
+
+- **Operator ID:** `wm.context_toggle`
+- **Space Type (Context):** `VIEW_3D`
+- **Properties (Optional JSON):** `{"data_path":"space_data.overlay.show_cursor"}`
+
 ## Finding Operator IDs
 
 Blender's full list of operators and their parameters lives in the official Python API documentation, which stays in sync with every Blender release:
@@ -88,7 +103,7 @@ The bridge never writes your token to logs.
 | Timed out (`TIMEOUT`) | Blender is busy (for example rendering or waiting on a dialog). Wait for it to finish, or raise **Request Timeout (ms)**. |
 | Unauthorized (`HTTP 401`) | Your token in Deckboard does not match Blender. Re-enter both and click **Restart Bridge Server** in Blender. |
 | Operator not found (`HTTP 404`) | Double-check the spelling and make sure the Operator ID is lowercase without the `bpy.ops.` prefix. |
-| Wrong context (`HTTP 409`) | The selected **Space Type** is not open in Blender, or the command cannot run in your current mode or selection. Try opening that editor, switching modes, or choosing `EMPTY`. |
+| Wrong context (`HTTP 409`) | The selected **Space Type** is not open in Blender, the command cannot run in your current mode or selection, or the operator returned `PASS_THROUGH` (for example `wm.context_toggle` with `space_data.*` under `EMPTY`). Try opening that editor, switching modes, choosing the owning editor Space Type, or choosing `EMPTY` for global `Window`/`Screen` operators. |
 | Invalid input (`VALIDATION_ERROR`) | Check that the host is a loopback address (`127.0.0.1`, `localhost`, or `::1`), the port is `1024`–`65535`, the operator looks like `category.name`, and properties are valid JSON. |
 | Port already in use | Another program or Blender window is using port `5055`. Pick a different port in both apps and restart the bridge. |
 

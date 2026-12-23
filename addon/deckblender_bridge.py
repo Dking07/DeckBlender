@@ -31,7 +31,7 @@ except ImportError:  # Allows importing pure bridge helpers outside Blender for 
 bl_info = {
     "name": "DeckBlender Bridge",
     "author": "Dking",
-    "version": (1, 0, 0),
+    "version": (1, 0, 2),
     "blender": (3, 2, 0),
     "location": "Edit > Preferences > Add-ons > DeckBlender Bridge",
     "description": "Local HTTP bridge (127.0.0.1) allowing Deckboard to execute Blender keymap operators.",
@@ -59,6 +59,7 @@ FORBIDDEN_PROPERTY_KEYS = frozenset({"constructor", "prototype"})
 
 ALLOWED_SPACE_TYPES = frozenset(
     {
+        "EMPTY",
         "VIEW_3D",
         "IMAGE_EDITOR",
         "NODE_EDITOR",
@@ -68,10 +69,15 @@ ALLOWED_SPACE_TYPES = frozenset(
         "GRAPH_EDITOR",
         "NLA_EDITOR",
         "TEXT_EDITOR",
+        "CONSOLE",
+        "INFO",
+        "TOPBAR",
+        "STATUSBAR",
         "OUTLINER",
         "PROPERTIES",
-        "TOPBAR",
-        "EMPTY",
+        "FILE_BROWSER",
+        "SPREADSHEET",
+        "PREFERENCES",
     }
 )
 
@@ -217,11 +223,24 @@ def resolve_operator(ops_root: Any, operator_id: str) -> Optional[Any]:
 
 
 def _find_context_override(space_type: str) -> Optional[Dict[str, Any]]:
-    if bpy is None or space_type == "EMPTY":
+    if bpy is None:
         return {}
     window_manager = getattr(bpy.context, "window_manager", None)
     if window_manager is None:
-        return None
+        return {} if space_type == "EMPTY" else None
+    if space_type == "EMPTY":
+        # bpy.app.timers runs without context.window/screen; Window/Screen keymap
+        # operators fail poll() unless an active window and screen are overridden.
+        window = getattr(bpy.context, "window", None)
+        if window is None and len(window_manager.windows) > 0:
+            window = window_manager.windows[0]
+        if window is None:
+            return {}
+        override = {"window": window}
+        screen = getattr(window, "screen", None)
+        if screen is not None:
+            override["screen"] = screen
+        return override
     for window in window_manager.windows:
         screen = getattr(window, "screen", None)
         if screen is None:
@@ -292,6 +311,14 @@ def _invoke_operator(op: Any, operator_id: str, properties: Dict[str, Any]) -> T
     normalized_result = sorted(result) if isinstance(result, (set, frozenset)) else (
         list(result) if isinstance(result, (list, tuple)) else [str(result)]
     )
+    if normalized_result == ["PASS_THROUGH"]:
+        return 409, {
+            "ok": False,
+            "error": (
+                f'Operator "{operator_id}" returned PASS_THROUGH (no action taken in the current context). '
+                "Try choosing the owning editor Space Type (e.g. VIEW_3D for space_data.*)."
+            ),
+        }
     return 200, {
         "ok": True,
         "operator": operator_id,
