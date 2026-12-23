@@ -1,11 +1,11 @@
 {
   "name": "deckblender",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Execute Blender keymap operators directly from Deckboard",
   "main": "index.js",
   "scripts": {
     "lint": "eslint index.js src test",
-    "test": "node --test test/validator.test.js test/blenderClient.test.js test/extension.test.js",
+    "test": "node --test test/validator.test.js test/blenderClient.test.js test/notifier.test.js test/extension.test.js",
     "test:addon": "python -m py_compile addon/deckblender_bridge.py && python -m unittest test/test_bridge_core.py",
     "build": "deckboard-kit --build",
     "install:ext": "deckboard-kit --install"

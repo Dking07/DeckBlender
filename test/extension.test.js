@@ -4,6 +4,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 const { Extension, log } = require('deckboard-kit');
+const notifier = require('../src/notifier');
+
+const notifications = [];
+notifier.notify = (title, body, options) => {
+  notifications.push({ title, body, options });
+  return 'notification';
+};
+
 const createExtension = require('../index');
 
 test('extension factory exports a valid Deckboard Extension contract', () => {
@@ -38,13 +46,26 @@ test('extension executes actions, handles validation errors, and never leaks tok
       res.end(JSON.stringify({ ok: true, blenderVersion: '4.2.0', protocol: 1 }));
       return;
     }
-    res.writeHead(401, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: false, error: 'Invalid or missing authentication token.' }));
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
+    req.on('end', () => {
+      const parsed = JSON.parse(body || '{}');
+      if (parsed.operator === 'screen.animation_play') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, operator: parsed.operator, result: ['FINISHED'] }));
+        return;
+      }
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Invalid or missing authentication token.' }));
+    });
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
   try {
+    notifications.length = 0;
     const ext = createExtension();
     const port = server.address().port;
     const secret = 'super-secret-deckblender-token';
@@ -53,10 +74,23 @@ test('extension executes actions, handles validation errors, and never leaks tok
 
     const ping = await ext.execute('check-connection', {});
     assert.equal(ping.ok, true);
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].options.type, 'info');
+    assert.ok(notifications[0].body.includes('4.2.0'));
+
+    const okExec = await ext.execute('execute-keymap', {
+      operator: 'screen.animation_play',
+      spaceType: 'VIEW_3D',
+      properties: ''
+    });
+    assert.equal(okExec.ok, true);
+    assert.equal(notifications.length, 1, 'Successful operator execution must stay silent');
 
     const invalid = await ext.execute('execute-keymap', { operator: 'os.system("x")' });
     assert.equal(invalid.ok, false);
     assert.equal(invalid.code, 'VALIDATION_ERROR');
+    assert.equal(notifications.length, 2);
+    assert.equal(notifications[1].options.type, 'error');
 
     const authFail = await ext.execute('execute-keymap', {
       operator: 'mesh.primitive_cube_add',
@@ -66,6 +100,8 @@ test('extension executes actions, handles validation errors, and never leaks tok
     assert.equal(authFail.ok, false);
     assert.equal(authFail.code, 'HTTP_ERROR');
     assert.equal(authFail.statusCode, 401);
+    assert.equal(notifications.length, 3);
+    assert.equal(notifications[2].options.type, 'error');
 
     const unknown = await ext.execute('does-not-exist', {});
     assert.equal(unknown.ok, false);
@@ -75,6 +111,11 @@ test('extension executes actions, handles validation errors, and never leaks tok
       logged.some((entry) => entry.includes(secret)),
       false,
       'Token must never appear in logs'
+    );
+    assert.equal(
+      notifications.some((entry) => entry.body.includes(secret)),
+      false,
+      'Token must never appear in notifications'
     );
   } finally {
     log.transports.console = origConsole;

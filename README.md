@@ -5,7 +5,7 @@ Run Blender commands straight from [Deckboard](https://github.com/rivafarabi/dec
 ## What you need
 
 - **Deckboard** desktop app on Windows, macOS, or Linux.
-- **Blender 3.2 or newer** (including Blender 4.x). Older versions (2.8–3.1) are not supported.
+- **Blender 3.2 or newer** (including 4.x and 5.x). Older versions (2.8–3.1) are not supported.
 
 ## Install
 
@@ -39,7 +39,7 @@ Leave the port at `5055` and the token empty for your first test.
 
 1. Open **Deckboard → Settings → Extensions → DeckBlender**. The defaults already match Blender (`127.0.0.1`, port `5055`, timeout `2000`, empty token).
 2. Create a button, choose **DeckBlender → Check Blender Connection**, and press it while Blender is open.
-3. If the check succeeds, you are ready to map commands.
+3. A desktop notification will show the Blender version and address (or the error if something failed). Make sure OS notifications are enabled for Deckboard if you do not see the toast; on systems without notification support, DeckBlender falls back to a popup dialog.
 
 ## How to set up a button
 
@@ -83,6 +83,7 @@ The bridge never writes your token to logs.
 
 | Problem | What to check |
 | --- | --- |
+| No notification after pressing Check Blender Connection | System notifications may be disabled for Deckboard (for example Do Not Disturb on Windows). Enable notifications for Deckboard in your OS settings to see the toast without stealing focus from Blender. |
 | Connection failed (`CONNECTION_FAILED`) | Make sure Blender is open, **DeckBlender Bridge** is enabled, the status says `Running`, and both apps use the same port. |
 | Timed out (`TIMEOUT`) | Blender is busy (for example rendering or waiting on a dialog). Wait for it to finish, or raise **Request Timeout (ms)**. |
 | Unauthorized (`HTTP 401`) | Your token in Deckboard does not match Blender. Re-enter both and click **Restart Bridge Server** in Blender. |
@@ -106,6 +107,7 @@ This section is only for contributors or anyone who prefers packaging the extens
 - `index.js` exposes the `DeckBlender` extension (`execute-keymap` and `check-connection`) using `deckboard-kit` `^1.0.0`.
 - `src/validator.js` validates loopback hosts, ports, timeouts, optional tokens, lowercase operator IDs, `spaceType` allow-list values, and flat JSON properties.
 - `src/blenderClient.js` talks to the bridge using Node's built-in `http` module with explicit timeouts and sanitized errors.
+- `src/notifier.js` shows connection check results and errors via Electron `Notification`, falling back to `dialog.showMessageBox` when notifications are unsupported.
 - `addon/deckblender_bridge.py` runs a stdlib-only `ThreadingHTTPServer` bound to `127.0.0.1`, pushes requests into a bounded `queue.Queue`, and executes operators on Blender's main thread via `bpy.app.timers` and `bpy.context.temp_override`.
 
 ### Commands

@@ -12,6 +12,12 @@ const {
 } = require('./src/constants');
 const { normalizeConfig, validateExecutePayload } = require('./src/validator');
 const blenderClient = require('./src/blenderClient');
+const { notify } = require('./src/notifier');
+
+function formatDisplayEndpoint(config) {
+  const host = config.host.includes(':') ? `[${config.host}]` : config.host;
+  return `${host}:${config.port}`;
+}
 
 class DeckBlenderExtension extends Extension {
   constructor(sendData) {
@@ -107,9 +113,14 @@ class DeckBlenderExtension extends Extension {
 
         case ACTIONS.CHECK_CONNECTION: {
           const response = await blenderClient.healthCheck(config);
+          const version = response.blenderVersion || 'unknown';
+          const endpoint = formatDisplayEndpoint(config);
           log.info(
-            `[DeckBlender] Connected to Blender ${response.blenderVersion || 'unknown'} (protocol ${response.protocol || '?'}).`
+            `[DeckBlender] Connected to Blender ${version} (protocol ${response.protocol || '?'}).`
           );
+          notify('DeckBlender', `Connected to Blender ${version} (${endpoint}).`, {
+            type: 'info'
+          });
           return { ok: true, response };
         }
 
@@ -122,6 +133,7 @@ class DeckBlenderExtension extends Extension {
       const statusPart = err && err.statusCode ? ` (HTTP ${err.statusCode})` : '';
       const message = err && err.message ? err.message : 'Unexpected DeckBlender error.';
       log.error(`[DeckBlender] [${code}]${statusPart} ${message}`);
+      notify('DeckBlender Error', message, { type: 'error' });
       return { ok: false, code, statusCode: err ? err.statusCode || null : null, error: message };
     }
   }
